@@ -10,6 +10,15 @@ export function getPromoteDataAnalysisExactLabelPattern(label: string): RegExp {
   return new RegExp(`^\\s*${escapedLabel}\\s*$`, "u");
 }
 
+// Prefer the current platform names while accepting accounts using the old names.
+export function getPromoteDataAnalysisIndicatorAliases(label: string): readonly string[] {
+  const groups = [
+    ["短剧变现金额", "短剧广告变现金额"],
+    ["短剧变现ROI", "短剧广告变现ROI"],
+  ];
+  return groups.find((aliases) => aliases.includes(label)) ?? [label];
+}
+
 async function readOptionState(row: Locator): Promise<boolean | undefined> {
   return row.evaluate((element) => {
     const input = element.querySelector<HTMLInputElement>('input[type="checkbox"]');

@@ -21,6 +21,7 @@ import { storeService } from "./store";
 import {
   clearPromoteDataAnalysisDimensions,
   getPromoteDataAnalysisExactLabelPattern,
+  getPromoteDataAnalysisIndicatorAliases,
   setPromoteDataAnalysisOption,
 } from "./weixin-channels-options";
 
@@ -94,8 +95,8 @@ const promoteDataAnalysisDimensionLabels = [
 
 const promoteDataAnalysisIndicatorLabels = [
   "消耗金额",
-  "短剧广告变现金额",
-  "短剧广告变现ROI",
+  "短剧变现金额",
+  "短剧变现ROI",
   "播放数",
 ] as const;
 
@@ -115,8 +116,8 @@ const promoteDataAnalysisDimensionTypes = [
 
 const promoteDataAnalysisIndicatorTypes = [
   200_005, // 消耗金额
-  501_008, // 短剧广告变现金额
-  501_009, // 短剧广告变现ROI
+  501_008, // 短剧变现金额
+  501_009, // 短剧变现ROI
   201_004, // 播放数
 ] as const;
 
@@ -2465,22 +2466,19 @@ async function setPromoteDataAnalysisDateRange(page: Page, range: ResolvedDateRa
   });
 }
 
-function getPromoteDataAnalysisLabelPattern(label: string): RegExp {
-  const normalizedLabel = label.replace(/\s+/gu, "").split("");
-  const escapedLabel = normalizedLabel
-    .map((character) => character.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
-    .join("\\s*");
-  return new RegExp(escapedLabel, "u");
-}
-
 async function setPromoteDataAnalysisIndicatorBySearch(
   dialog: Locator,
   label: string,
   selected: boolean,
 ): Promise<void> {
+  const aliases = getPromoteDataAnalysisIndicatorAliases(label);
+  const labelPattern = new RegExp(
+    aliases.map((alias) => `(?:${getPromoteDataAnalysisExactLabelPattern(alias).source})`).join("|"),
+    "u",
+  );
   const selectedTag = dialog
     .locator(".tag-list-tags")
-    .getByText(getPromoteDataAnalysisExactLabelPattern(label))
+    .getByText(labelPattern)
     .last();
   const isSelected = await selectedTag.isVisible().catch(() => false);
   if (isSelected === selected) {
@@ -2498,7 +2496,8 @@ async function setPromoteDataAnalysisIndicatorBySearch(
   // handler. The platform only renders the result dropdown after that handler
   // opens the search state, so explicitly click the input and its search icon.
   await searchInput.click({ timeout: statisticResponseTimeoutMs });
-  await searchInput.fill(label);
+  // Both names share this keyword; searching the full new name excludes old accounts.
+  await searchInput.fill(aliases.length > 1 ? "短剧" : label);
   const searchIcon = dialog.locator("i.weui-icon-outlined-search:visible").last();
   if (await searchIcon.isVisible().catch(() => false)) {
     await searchIcon.click({ timeout: statisticResponseTimeoutMs });
@@ -2513,19 +2512,21 @@ async function setPromoteDataAnalysisIndicatorBySearch(
   });
 
   const matchingRows = searchDropdown
-    .locator("div.cursor-pointer")
-    .filter({ hasText: getPromoteDataAnalysisLabelPattern(label) });
-  const exactRowIndex = await matchingRows.evaluateAll((rows, targetLabel) => {
-    const normalizedTarget = targetLabel.replace(/\s+/gu, "");
+    .locator("div.cursor-pointer");
+  const exactRowIndex = await matchingRows.evaluateAll((rows, targetLabels) => {
+    const normalizedTargets = targetLabels.map((target) => target.replace(/\s+/gu, ""));
     return rows.findIndex((row) => {
       const pathParts = (row.textContent ?? "")
         .split("/")
         .map((part) => part.replace(/\s+/gu, ""))
         .filter(Boolean);
-      return pathParts[pathParts.length - 1] === normalizedTarget;
+      return normalizedTargets.includes(pathParts[pathParts.length - 1]);
     });
-  }, label);
-  const resultRow = matchingRows.nth(exactRowIndex >= 0 ? exactRowIndex : 0);
+  }, [...aliases]);
+  if (exactRowIndex < 0) {
+    throw new Error(`标准看板指标配置中未找到“${aliases.join("”或“")}”`);
+  }
+  const resultRow = matchingRows.nth(exactRowIndex);
   await resultRow.waitFor({
     state: "visible",
     timeout: promoteDataAnalysisResponseGraceMs,
