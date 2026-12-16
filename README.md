@@ -25,6 +25,8 @@ window.desktop.log.info("Sync started", { platform: "bangumi" });
 
 接口客户端位于 workspace 包 `@drama-sync/daren-center-automation`。可直接使用的生产配置统一保存在不会提交到 Git 的根目录文件 `.env.production`。Electron 打包时会自动将它复制为 `build/automation/.env`，该文件只是构建中间产物，无需手工维护。
 
+达人中心每次 API 请求默认超时为 5 分钟（`DAREN_CENTER_TIMEOUT_MS=300000`），适用于助手 Excel、助手 JSON、加热和快手导入，也适用于登录和数据来源查询。发布脚本会将旧版发布配置中的 `120000` 更新为 `300000`。
+
 ```bash
 # 验证登录和 /api/b/auth/me
 pnpm --filter @drama-sync/daren-center-automation run login

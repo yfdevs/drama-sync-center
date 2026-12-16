@@ -22,7 +22,7 @@ function requiredEnvironmentVariable(name: string): string {
 }
 
 function parseTimeout(value: string | undefined): number {
-  const timeout = Number(value ?? 30_000)
+  const timeout = Number(value ?? 300_000)
 
   if (!Number.isFinite(timeout) || timeout <= 0) {
     throw new Error('DAREN_CENTER_TIMEOUT_MS must be a positive number')
