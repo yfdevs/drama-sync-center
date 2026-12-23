@@ -68,6 +68,21 @@ export async function clearPromoteDataAnalysisDimensions(scope: Locator): Promis
   if (!cleared) throw new Error("标准看板维度清空后未完成状态更新");
 }
 
+async function clickRowBehindDialogFooter(row: Locator): Promise<boolean> {
+  // The last row can extend beneath the dialog footer even when the
+  // list has no scroll range. A forced pointer click would hit the footer.
+  return row.evaluate((element) => {
+    const dialog = element.closest(".finder-ui-desktop-dialog");
+    if (!dialog || !(element instanceof HTMLElement)) return false;
+    const rect = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+    const footer = hit?.closest(".finder-ui-desktop-dialog__ft");
+    if (!footer || !dialog.contains(footer)) return false;
+    element.click();
+    return true;
+  }, undefined, { timeout: optionTimeoutMs });
+}
+
 export async function setPromoteDataAnalysisOption(
   scope: Locator,
   label: string,
@@ -95,16 +110,18 @@ export async function setPromoteDataAnalysisOption(
     if (current === selected) continue;
 
     try {
-      const checkbox = row.locator('input[type="checkbox"]').first();
-      const text = row.getByText(pattern).last();
-      if (attempt === 1 && await checkbox.isVisible()) {
-        // Target the input itself instead of an arbitrary point in its wrapper.
-        await checkbox.setChecked(selected, { timeout: optionTimeoutMs });
-      } else if (await text.isVisible()) {
-        // Custom controls can hide the input or handle selection on the label.
-        await text.click({ timeout: optionTimeoutMs });
-      } else {
-        await row.click({ timeout: optionTimeoutMs });
+      if (!await clickRowBehindDialogFooter(row)) {
+        const checkbox = row.locator('input[type="checkbox"]').first();
+        const text = row.getByText(pattern).last();
+        if (attempt === 1 && await checkbox.isVisible()) {
+          // Target the input itself instead of an arbitrary point in its wrapper.
+          await checkbox.setChecked(selected, { timeout: optionTimeoutMs });
+        } else if (await text.isVisible()) {
+          // Custom controls can hide the input or handle selection on the label.
+          await text.click({ timeout: optionTimeoutMs });
+        } else {
+          await row.click({ timeout: optionTimeoutMs });
+        }
       }
     } catch (error) {
       lastError = error;

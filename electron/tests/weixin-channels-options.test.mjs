@@ -34,6 +34,29 @@ void test('standard dashboard dimension selection in Chromium', async (t) => {
     assert.equal(await page.locator('input').isChecked(), true)
   })
 
+  await t.test('selects 订单类型 behind the fixed dialog footer without clicking the footer', async () => {
+    await page.setContent(`
+      <div class="finder-ui-desktop-dialog" style="position:relative">
+        <div style="overflow:auto;height:200px">
+          <div style="height:170px"></div>
+          <div class="inline-flex cursor-pointer"><input type="checkbox" hidden><span>订单类型</span></div>
+        </div>
+        <div class="finder-ui-desktop-dialog__ft" style="position:absolute;inset:150px 0 0">
+          <button>确定</button>
+        </div>
+      </div>`)
+    await page.evaluate(() => {
+      document.querySelector('.finder-ui-desktop-dialog__ft').onclick = () => { window.footerClicked = true }
+      document.querySelector('.cursor-pointer').onclick = () => {
+        const input = document.querySelector('input')
+        input.checked = !input.checked
+      }
+    })
+    await setPromoteDataAnalysisOption(scope, '订单类型', true)
+    assert.equal(await page.locator('input').isChecked(), true)
+    assert.equal(await page.evaluate(() => Boolean(window.footerClicked)), false)
+  })
+
   await t.test('recovers when the first input click is ignored', async () => {
     await page.setContent(row)
     await page.evaluate(() => {
